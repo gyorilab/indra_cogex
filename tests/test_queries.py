@@ -5,6 +5,7 @@ from indra.statements import Statement, Evidence
 
 from indra_cogex.client.queries import *
 from indra_cogex.client.queries import (
+    _evidence_with_llm_verification,
     _filter_out_medscan_evidence,
     _get_ev_dict_from_hash_ev_query,
     _get_mesh_child_terms,
@@ -12,6 +13,20 @@ from indra_cogex.client.queries import (
 from indra_cogex.representation import Node, norm_id
 
 from .test_neo4j_client import _get_client
+
+
+def test_evidence_with_llm_verification():
+    evidence = _evidence_with_llm_verification(
+        json.dumps({"source_api": "reach", "text": "Evidence text."}),
+        "wrong_relation",
+        "The relation in the sentence is different.",
+    )
+
+    assert evidence.annotations["llm_verification"] == {
+        "verdict": "incorrect",
+        "error_category": "wrong_relation",
+        "explanation": "The relation in the sentence is different.",
+    }
 
 
 @pytest.mark.nonpublic

@@ -524,8 +524,11 @@ def indra_stmts_from_relations(
     """
     if order_by_ev_count:
         rels = sorted(rels, key=lambda x: x.data["evidence_count"], reverse=True)
+    rels = list(rels)
     stmts_json = [load_statement_json(rel.data["stmt_json"]) for rel in rels]
     stmts = stmts_from_json(stmts_json)
+    for stmt, rel in zip(stmts, rels):
+        stmt.llm_strength = rel.data.get("llm_strength")
     if deduplicate:
         # We do it this way to not change the order of the statements
         stmts = list({stmt.get_hash(): stmt for stmt in stmts}.values())

@@ -36,7 +36,7 @@ from indralab_auth_tools.auth import resolve_auth
 
 logger = logging.getLogger(__name__)
 
-StmtRow = Tuple[str, str, str, str, str, str]
+StmtRow = Tuple[str, str, str, str, str, str, str]
 
 
 def count_curations(
@@ -239,7 +239,7 @@ def format_stmts(
     -------
     :
         A list of tuples of the form (evidence, english, hash, sources,
-        total_evidence, badges).
+        total_evidence, badges, llm_correctness).
     """
     if evidence_counts is None:
         evidence_counts = {}
@@ -339,6 +339,15 @@ def _stmt_to_row(
         org_json = ev["original_json"]
         ev["original_json"] = dict(org_json)
 
+    llm_verifications = {
+        str(evidence.get_source_hash()): evidence.annotations.get("llm_verification")
+        for evidence in stmt.evidence
+    }
+    for evidence in ev_array:
+        verification = llm_verifications.get(str(evidence["source_hash"]))
+        if verification:
+            evidence["llm_verification"] = verification
+
     english = _format_stmt_text(stmt)
     hash_int = stmt.get_hash()
     if source_counts is None:
@@ -391,6 +400,9 @@ def _stmt_to_row(
             }
         )
 
+    llm_strength = getattr(stmt, "llm_strength", None)
+    llm_correctness = {"level": llm_strength} if llm_strength else None
+
     return cast(
         StmtRow,
         tuple(
@@ -402,6 +414,7 @@ def _stmt_to_row(
                 sources,
                 total_evidence,
                 badges,
+                llm_correctness,
             )
         ),
     )

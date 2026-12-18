@@ -1069,7 +1069,7 @@ def get_evidences_for_stmt_hash(
         where_clause = ""
     query = (
         """MATCH (n:Evidence {stmt_hash: $stmt_hash})
-               %sRETURN n.evidence"""
+               %sRETURN n.evidence, n.llm_verification, n.llm_explanation"""
         % where_clause
     )
 
@@ -1085,9 +1085,10 @@ def get_evidences_for_stmt_hash(
         query += "\nSKIP %d" % offset
     if limit is not None and limit > 0:
         query += "\nLIMIT %d" % limit
-    ev_jsons = [json.loads(r) for r in
-                client.query_tx(query, squeeze=True, **query_params)]
-    return _filter_out_medscan_evidence(ev_list=ev_jsons, remove_medscan=remove_medscan)
+    return [
+        _evidence_with_llm_verification(*row)
+        for row in client.query_tx(query, **query_params)
+    ]
 
 
 @autoclient()
@@ -1131,7 +1132,9 @@ def get_evidences_for_stmt_hashes(
         MATCH (n:Evidence){mesh_pattern}
         WHERE
             n.stmt_hash IN $stmt_hashes {mesh_filter}
-        RETURN n.stmt_hash, collect(n.evidence){limit_box}
+        RETURN n.stmt_hash, collect(n {{
+            .evidence, .llm_verification, .llm_explanation
+        }}){limit_box}
     """
 
     query_params = {
@@ -1143,10 +1146,18 @@ def get_evidences_for_stmt_hashes(
     result = client.query_tx(query, **query_params)
 
     return {
-        stmt_hash: _filter_out_medscan_evidence(
-            (json.loads(evidence_str) for evidence_str in evidences),
-            remove_medscan=remove_medscan,
-        )
+        stmt_hash: [
+            _evidence_with_llm_verification(
+                evidence["evidence"],
+                evidence.get("llm_verification"),
+                evidence.get("llm_explanation"),
+            )
+            for evidence in evidences
+            if not (
+                remove_medscan
+                and json.loads(evidence["evidence"])["source_api"] == "medscan"
+            )
+        ]
         for stmt_hash, evidences in result
     }
 
@@ -2012,6 +2023,22 @@ def _get_ev_dict_from_hash_ev_query(
             continue
         ev_dict[stmt_hash].append(Evidence._from_json(ev_json))
     return dict(ev_dict)
+
+
+def _evidence_with_llm_verification(
+    evidence_json: str,
+    verification: Optional[str],
+    explanation: Optional[str],
+) -> Evidence:
+    """Build evidence and attach the LLM fields stored on its Neo4j node."""
+    evidence = Evidence._from_json(json.loads(evidence_json))
+    if verification:
+        evidence.annotations["llm_verification"] = {
+            "verdict": "correct" if verification == "correct" else "incorrect",
+            "error_category": None if verification == "correct" else verification,
+            "explanation": explanation,
+        }
+    return evidence
 
 
 def _is_drug_relation(rel: Relation) -> bool:
