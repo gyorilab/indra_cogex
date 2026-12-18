@@ -213,6 +213,7 @@
                         :sources="st_obj.sources"
                         :total_evidence="st_obj.total_evidence"
                         :badges="st_obj.badges"
+                        :llm_correctness="st_obj.llm_correctness"
                         :loadable="true"
                         :sources_left_of_badges="true"
                 ></statement>
@@ -241,14 +242,15 @@
             el: '#vue-app',
             data: {
                 stmts: [
-                    {% for ev_array, english, hash_str, sources, total_evidence, badges in stmts %}
+                    {% for ev_array, english, hash_str, sources, total_evidence, badges, llm_correctness in stmts %}
                         {
                             ev_array: {{ ev_array|safe }},
                             english: {{ english|safe }},
                             hash: {{ hash_str|safe }},
                             sources: {{ sources|safe }},
                             total_evidence: {{ total_evidence|int }},
-                            badges: {{ badges|safe }}
+                            badges: {{ badges|safe }},
+                            llm_correctness: {{ llm_correctness|safe }}
                         },
                     {% endfor %}
                 ],

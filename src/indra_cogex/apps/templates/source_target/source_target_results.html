@@ -220,7 +220,8 @@
                                 hash: {{ stmt_tuple[2]|safe }},
                                 sources: {{ stmt_tuple[3]|safe }},
                                 total_evidence: {{ stmt_tuple[4]|int }},
-                                badges: {{ stmt_tuple[5]|safe }}
+                                badges: {{ stmt_tuple[5]|safe }},
+                                llm_correctness: {{ stmt_tuple[6]|safe }}
                             }{% if not loop.last %},{% endif %}
                             {% endfor %}
                         ]
@@ -373,6 +374,7 @@
                                     :sources="st_obj.sources"
                                     :total_evidence="st_obj.total_evidence"
                                     :badges="st_obj.badges"
+                                    :llm_correctness="st_obj.llm_correctness"
                                     :loadable="true"
                                     :sources_left_of_badges="true"
                             ></statement>
