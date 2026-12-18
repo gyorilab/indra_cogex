@@ -13,7 +13,14 @@ def test__stmt_to_row():
             "source_api": "biopax",
             "pmid": "12917261",
             "source_id": "http://pathwaycommons.org/pc12/Catalysis_8049495032c7bba740de082d7bf6c3da",
-            "annotations": {"source_sub_id": "pid"},
+            "annotations": {
+                "source_sub_id": "pid",
+                "llm_verification": {
+                    "verdict": "correct",
+                    "error_category": None,
+                    "explanation": "The evidence supports the statement.",
+                },
+            },
             "epistemics": {"direct": True},
             "text_refs": {"PMID": "12917261"},
             "source_hash": 7478359958559662154,
@@ -22,8 +29,17 @@ def test__stmt_to_row():
     a = Agent("a")
     b = Agent("b")
     db_stmt = Activation(a, b, evidence=[db_ev])
+    db_stmt.llm_strength = "strong"
     source_counts = {"biopax": 1}
-    ev_array, english, stmt_hash, sources, total_evidence, badges, = _stmt_to_row(
+    (
+        ev_array,
+        english,
+        stmt_hash,
+        sources,
+        total_evidence,
+        badges,
+        llm_correctness,
+    ) = _stmt_to_row(
         stmt=db_stmt,
         cur_dict={},
         cur_counts={},
@@ -32,9 +48,10 @@ def test__stmt_to_row():
     )
     assert int(total_evidence) == 1
     assert "biopax" in ev_array
-    assert 'null' in ev_array
+    assert "The evidence supports the statement." in ev_array
     assert sources == json.dumps(source_counts)
     assert english == '"<b>A</b> activates <b>b</b>."'
+    assert llm_correctness == '{"level": "strong"}'
 
 
 def test__stmt_to_row_medscan():
@@ -70,6 +87,7 @@ def test__stmt_to_row_medscan():
         sources,
         total_evidence,
         badges,
+        llm_correctness,
     ) = _stmt_to_row(
         stmt=db_stmt,
         cur_dict={},
@@ -84,6 +102,7 @@ def test__stmt_to_row_medscan():
     assert sources == '{"signor": 1}'
     assert english == '"<b>X</b> activates <b>y</b>."'
     assert '"num": 1,' in badges
+    assert llm_correctness == "null"
 
     # Test Case 2: Include medscan (remove_medscan=False)
     source_counts_2 = {"medscan": 1, "signor": 1}
@@ -94,6 +113,7 @@ def test__stmt_to_row_medscan():
         sources,
         total_evidence,
         badges,
+        llm_correctness,
     ) = _stmt_to_row(
         stmt=db_stmt,
         cur_dict={},
